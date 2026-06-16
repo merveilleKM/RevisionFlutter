@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>front</title>
+  </head>
+  <body>
+    <h2>TODO LIST</h2>
+     <form action=" " method="post">
+      <fieldset>
+        <legend>Ajouter une tache</legend>
+        <div>
+          <div>
+            <textarea placeholder="Tache"></textarea>
+          </div>
+          <button type="button">Ajouter</button>
+        </div>
+      </fieldset>
+    </form>
+
+    <form action="/tasks" method="get">
+      <fieldset>
+        <legend>Liste des taches</legend>
+        <div style="margin-bottom: 8px;">
+          <input id="task-search" type="search" placeholder="Rechercher une tache" />
+        </div>
+        <div id="list">
+          
+        </div>
+      </fieldset>
+    </form>
+
+   
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

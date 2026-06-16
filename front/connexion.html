@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Connexion</title>
+  </head>
+  <body>
+    <h2>Connexion</h2>
+    <form id="login-form">
+      <div>
+        <label for="login-email">Email</label>
+        <input id="login-email" type="email" required />
+      </div>
+      <div>
+        <label for="login-password">Mot de passe</label>
+        <input id="login-password" type="password" required />
+      </div>
+      <button type="submit">Se connecter</button>
+      <p id="login-message"></p>
+    </form>
+
+    <p>
+      Pas encore de compte ? <a href="inscription.html">S'inscrire</a>
+    </p>
+
+    <script type="module" src="/src/auth.ts"></script>
+  </body>
+</html>

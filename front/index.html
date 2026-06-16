@@ -1,38 +1,41 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>front</title>
+    <title>TODO LIST</title>
   </head>
   <body>
-    <h2>TODO LIST</h2>
-     <form action=" " method="post">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h2 style="margin:0;">TODO LIST</h2>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span id="current-user" style="font-size:14px;color:#555;"></span>
+        <button id="logout-btn" type="button">Déconnexion</button>
+      </div>
+    </div>
+
+    <form action=" " method="post">
       <fieldset>
-        <legend>Ajouter une tache</legend>
+        <legend>Ajouter une tâche</legend>
         <div>
-          <div>
-            <textarea placeholder="Tache"></textarea>
-          </div>
-          <button type="button">Ajouter</button>
+          <textarea placeholder="Tâche"></textarea>
         </div>
+        <button type="button" data-action="add">Ajouter</button>
       </fieldset>
     </form>
 
     <form action="/tasks" method="get">
       <fieldset>
-        <legend>Liste des taches</legend>
-        <div style="margin-bottom: 8px;">
-          <input id="task-search" type="search" placeholder="Rechercher une tache" />
+        <legend>Liste des tâches</legend>
+        <div style="margin-bottom:8px;">
+          <input id="task-search" type="search" placeholder="Rechercher une tâche" />
         </div>
-        <div id="list">
-          
-        </div>
+        <div id="list"></div>
       </fieldset>
     </form>
 
-   
+    <script type="module" src="/src/auth.ts"></script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

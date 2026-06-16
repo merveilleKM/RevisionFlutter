@@ -1,12 +1,35 @@
 import fastifyCors from "@fastify/cors";
-import fastify, { FastifyInstance, FastifyReply, FastifyRequest, RouteHandlerMethod } from "fastify";
+import fastify, { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { AuthDatabase } from "../database/auth-database.js";
 
 export type RouteHandle = (request: FastifyRequest, reply: FastifyReply) => void;
+
 export type Route = {
-    method: string,
-    url: string,
-    handle: RouteHandle
+    method: string;
+    url: string;
+    handle: RouteHandle;
+    protected?: boolean;
+};
+
+async function authPreHandler(request: FastifyRequest, reply: FastifyReply)
+{
+    const token = (request.headers.authorization ?? "").replace("Bearer ", "").trim();
+
+    if (!token)
+    {
+        reply.code(401).send({ error: "Non autorisé." });
+        return;
+    }
+
+    const db       = new AuthDatabase();
+    const sessions = db.select("SELECT id FROM sessions WHERE token = ?", [token]);
+
+    if (!sessions.length)
+    {
+        reply.code(401).send({ error: "Session invalide." });
+    }
 }
+
 export class Server
 {
     private fastify: FastifyInstance;
@@ -17,22 +40,22 @@ export class Server
         this.portNumber = portNumber;
 
         this.fastify = fastify();
-        this.fastify.register(fastifyCors, { methods: ["GET", "HEAD", "POST", "DELETE", "PUT"]});
+        this.fastify.register(fastifyCors, {
+            methods: ["GET", "HEAD", "POST", "DELETE", "PUT", "PATCH"],
+            allowedHeaders: ["Content-Type", "Authorization"],
+        });
     }
 
     public registerRoutes(routes: Route[])
     {
-        for(const route of routes)
+        for (const route of routes)
         {
-            switch(route.method)
-            {
-                case "GET": this.fastify.get(route.url, route.handle); break;
-                case "POST": this.fastify.post(route.url, route.handle); break;
-                case "DELETE": this.fastify.delete(route.url, route.handle); break;
-                case "PUT": this.fastify.put(route.url, route.handle); break;
-                case "PATCH": this.fastify.patch(route.url, route.handle); break;
-                default: throw `Server::registerRoutes - Unknown method ${route.method}`;
-            }
+            this.fastify.route({
+                method:  route.method as any,
+                url:     route.url,
+                handler: route.handle,
+                ...(route.protected ? { preHandler: authPreHandler } : {}),
+            });
         }
     }
 

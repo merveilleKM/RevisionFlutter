@@ -1,147 +1,86 @@
-type StoredUser = {
-  name: string;
-  email: string;
-  password: string;
+const API = "http://localhost:8080";
+
+export const getToken = () => localStorage.getItem("auth-token");
+export const getName  = () => localStorage.getItem("auth-name");
+
+const saveSession = (token: string, name: string) => {
+    localStorage.setItem("auth-token", token);
+    localStorage.setItem("auth-name", name);
 };
 
-const USERS_KEY = "front-users";
-const CURRENT_USER_KEY = "front-current-user";
+const clearSession = () => {
+    localStorage.removeItem("auth-token");
+    localStorage.removeItem("auth-name");
+};
 
-function readUsers(): StoredUser[] {
-  try {
-    return JSON.parse(localStorage.getItem(USERS_KEY) ?? "[]") as StoredUser[];
-  } catch {
-    return [];
-  }
-}
+const msg = (el: HTMLElement | null, text: string, err = false) => {
+    if (el) { el.textContent = text; el.style.color = err ? "#b91c1c" : "#166534"; }
+};
 
-function writeUsers(users: StoredUser[]) {
-  localStorage.setItem(USERS_KEY, JSON.stringify(users));
-}
+window.addEventListener("DOMContentLoaded", () =>
+{
+    // Nom utilisateur + logout (index.html)
+    const userLabel = document.querySelector<HTMLElement>("#current-user");
+    if (userLabel) userLabel.textContent = getName() ?? "";
 
-function setMessage(element: HTMLElement | null, text: string, isError = false) {
-  if (!element) return;
-
-  element.textContent = text;
-  element.style.color = isError ? "#b91c1c" : "#166534";
-}
-
-function setCurrentUser(user: Pick<StoredUser, "name" | "email">) {
-  localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
-}
-
-function redirectToHome() {
-  window.location.href = "index.html";
-}
-
-function getCurrentUser() {
-  try {
-    return JSON.parse(localStorage.getItem(CURRENT_USER_KEY) ?? "null") as { name: string; email: string } | null;
-  } catch {
-    return null;
-  }
-}
-
-window.addEventListener("DOMContentLoaded", () => {
-  const loginForm = document.querySelector("#login-form") as HTMLFormElement | null;
-  const registerForm = document.querySelector("#register-form") as HTMLFormElement | null;
-  const logoutButton = document.querySelector("#logout-btn") as HTMLButtonElement | null;
-  const currentUserLabel = document.querySelector("#current-user") as HTMLElement | null;
-  const authMessage = document.querySelector("#auth-message") as HTMLElement | null;
-
-  if (currentUserLabel) {
-    const currentUser = getCurrentUser();
-
-    if (currentUser) {
-      currentUserLabel.textContent = `Bienvenue, ${currentUser.name} (${currentUser.email})`;
-    } else {
-      currentUserLabel.textContent = "Vous n'êtes pas connecté.";
-    }
-  }
-
-  if (logoutButton) {
-    logoutButton.addEventListener("click", () => {
-      localStorage.removeItem(CURRENT_USER_KEY);
-      redirectToHome();
+    document.querySelector("#logout-btn")?.addEventListener("click", async () => {
+        await fetch(`${API}/auth/logout`, {
+            method:  "POST",
+            headers: { Authorization: `Bearer ${getToken()}` },
+        });
+        clearSession();
+        window.location.href = "connexion.html";
     });
-  }
 
-  if (loginForm) {
-    loginForm.addEventListener("submit", (event) => {
-      event.preventDefault();
+    // Connexion
+    document.querySelector("#login-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const form  = e.target as HTMLFormElement;
+        const msgEl = form.querySelector<HTMLElement>("#login-message");
 
-      const emailInput = document.querySelector("#login-email") as HTMLInputElement | null;
-      const passwordInput = document.querySelector("#login-password") as HTMLInputElement | null;
-      const messageElement = document.querySelector("#login-message") as HTMLElement | null;
+        const response = await fetch(`${API}/auth/login`, {
+            method:  "POST",
+            headers: { "Content-Type": "application/json" },
+            body:    JSON.stringify({
+                email:    form.querySelector<HTMLInputElement>("#login-email")?.value.trim(),
+                password: form.querySelector<HTMLInputElement>("#login-password")?.value,
+            }),
+        });
 
-      if (!emailInput || !passwordInput) return;
+        if (!response.ok) { msg(msgEl, "Email ou mot de passe incorrect.", true); return; }
 
-      const email = emailInput.value.trim().toLowerCase();
-      const password = passwordInput.value;
-
-      const user = readUsers().find((item) => item.email.toLowerCase() === email && item.password === password);
-
-      if (!user) {
-        setMessage(messageElement, "Email ou mot de passe incorrect.", true);
-        return;
-      }
-
-      setCurrentUser({ name: user.name, email: user.email });
-      setMessage(messageElement, "Connexion réussie. Redirection…");
-      window.setTimeout(redirectToHome, 300);
+        const { token, name } = await response.json() as { token: string; name: string };
+        saveSession(token, name);
+        msg(msgEl, "Connexion réussie. Redirection…");
+        setTimeout(() => { window.location.href = "index.html"; }, 300);
     });
-  }
 
-  if (registerForm) {
-    registerForm.addEventListener("submit", (event) => {
-      event.preventDefault();
+    // Inscription
+    document.querySelector("#register-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const form     = e.target as HTMLFormElement;
+        const msgEl    = form.querySelector<HTMLElement>("#register-message");
+        const password = form.querySelector<HTMLInputElement>("#register-password")?.value ?? "";
+        const confirm  = form.querySelector<HTMLInputElement>("#register-confirm")?.value ?? "";
 
-      const nameInput = document.querySelector("#register-name") as HTMLInputElement | null;
-      const emailInput = document.querySelector("#register-email") as HTMLInputElement | null;
-      const passwordInput = document.querySelector("#register-password") as HTMLInputElement | null;
-      const confirmInput = document.querySelector("#register-confirm") as HTMLInputElement | null;
-      const messageElement = document.querySelector("#register-message") as HTMLElement | null;
+        if (password.length < 6)  { msg(msgEl, "Mot de passe trop court (6 caractères min).", true); return; }
+        if (password !== confirm)  { msg(msgEl, "Les mots de passe ne correspondent pas.", true); return; }
 
-      if (!nameInput || !emailInput || !passwordInput || !confirmInput) return;
+        const response = await fetch(`${API}/auth/register`, {
+            method:  "POST",
+            headers: { "Content-Type": "application/json" },
+            body:    JSON.stringify({
+                name:     form.querySelector<HTMLInputElement>("#register-name")?.value.trim(),
+                email:    form.querySelector<HTMLInputElement>("#register-email")?.value.trim(),
+                password,
+            }),
+        });
 
-      const name = nameInput.value.trim();
-      const email = emailInput.value.trim().toLowerCase();
-      const password = passwordInput.value;
-      const confirm = confirmInput.value;
+        if (!response.ok) { msg(msgEl, "Email déjà utilisé.", true); return; }
 
-      if (!name || !email || !password) {
-        setMessage(messageElement, "Veuillez remplir tous les champs.", true);
-        return;
-      }
-
-      if (password.length < 6) {
-        setMessage(messageElement, "Le mot de passe doit contenir au moins 6 caractères.", true);
-        return;
-      }
-
-      if (password !== confirm) {
-        setMessage(messageElement, "Les mots de passe ne correspondent pas.", true);
-        return;
-      }
-
-      const users = readUsers();
-      if (users.some((item) => item.email.toLowerCase() === email)) {
-        setMessage(messageElement, "Cet email est déjà utilisé.", true);
-        return;
-      }
-
-      users.push({ name, email, password });
-      writeUsers(users);
-      setCurrentUser({ name, email });
-      setMessage(messageElement, "Inscription réussie. Redirection…");
-      window.setTimeout(redirectToHome, 300);
+        const { token, name } = await response.json() as { token: string; name: string };
+        saveSession(token, name);
+        msg(msgEl, "Inscription réussie. Redirection…");
+        setTimeout(() => { window.location.href = "index.html"; }, 300);
     });
-  }
-
-  if (authMessage) {
-    const currentUser = getCurrentUser();
-    if (currentUser) {
-      setMessage(authMessage, `Connecté en tant que ${currentUser.email}.`);
-    }
-  }
 });

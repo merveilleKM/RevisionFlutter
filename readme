@@ -175,4 +175,56 @@ const response = await fetch("http://localhost:8080/tasks", {
 
 ---
 
-Ce sont les 6 blocs suffisants pour construire n'importe quel projet CRUD avec auth. La logique est toujours la même : le frontend appelle le backend avec `fetch`, le backend lit/écrit dans SQLite et renvoie une réponse.
+import Fastify from "fastify";
+import Sqlite3 from "better-sqlite3";
+import cors from "@fastify/cors";
+
+const fastify = Fastify();
+fastify.register(cors);
+
+fastify.get("/users", (request, reply) => {
+    const db = Sqlite3("../database/db.sqlite");
+    const query = db.prepare("SELECT * FROM user;");
+    const results = query.all();
+ reply.send(results);
+});
+
+
+fastify.post("/users", (request, reply)=> {
+    const db = Sqlite3("../database/db.sqlite");
+    const {name, mail, password} = request.body as {name: string, mail: string, password: string};
+    const query = db.prepare("INSERT INTO user (name, mail, password) VALUES (?, ?, ?);");
+    const result = query.run(name, mail, password);
+    result.changes;
+    // Dernier identifiant créé par un auto-incrément
+    result.lastInsertRowid;
+    // Envoyer des données au format JSON
+    reply.send(result);
+    //Envoyer un code de retour sans donnée
+    reply.code(999).send();
+});
+
+fastify.post("/auth", (request, reply) => {
+    const db = Sqlite3("../database/db.sqlite");
+    const {mail, password} = request.body as {mail: string, password: string};
+    const query = db.prepare("SELECT * FROM user where mail = ? and password = ?;");
+    const result = query.get(mail, password);
+    if(result){
+        reply.code(200).send(result);
+    }
+    else{
+        reply.code(401).send({error: "Unauthorized"});
+    }
+});
+
+fastify.post("/message/:id", (request, reply) => {
+    const db = Sqlite3("../database/db.sqlite");
+    const {id} = request.params as {id: string};
+    const {message} = request.body as {message: string};
+    const query = db.prepare("INSERT INTO message (to_user, message) VALUES (?, ?);");
+    const result = query.run(id, message);
+    reply.send(result);
+});
+
+fastify.listen({port : 8080}); 
+ 

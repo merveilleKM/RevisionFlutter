@@ -1,0 +1,178 @@
+Voici l'essentiel pour partir de zéro et avoir un projet fonctionnel.
+
+---
+
+## 1. Démarrer le backend (Fastify + SQLite)
+
+```bash
+mkdir mon-api && cd mon-api
+npm init -y
+npm install fastify @fastify/cors better-sqlite3
+npm install -D typescript @types/better-sqlite3 @types/node
+npx tsc --init
+```
+
+Point d'entrée minimal `src/index.ts` :
+```typescript
+import fastify from "fastify";
+import cors from "@fastify/cors";
+
+const app = fastify();
+app.register(cors);
+
+app.get("/ping", (req, reply) => reply.send({ ok: true }));
+
+app.listen({ port: 8080 });
+```
+
+Compiler et lancer :
+```bash
+npx tsc && node dist/index.js
+```
+
+---
+
+## 2. Démarrer le frontend (Vite)
+
+```bash
+npm create vite@latest mon-front -- --template vanilla-ts
+cd mon-front && npm install
+npm run dev
+```
+
+---
+
+## 3. Le fetch — la base
+
+Toujours la même structure :
+
+```typescript
+// GET
+const response = await fetch("http://localhost:8080/tasks");
+const data = await response.json();
+
+// POST / PUT / DELETE
+const response = await fetch("http://localhost:8080/tasks", {
+    method:  "POST",
+    headers: { "Content-Type": "application/json" },
+    body:    JSON.stringify({ content: "Ma tâche" }),
+});
+
+if (!response.ok) { /* gérer l'erreur */ return; }
+```
+
+---
+
+## 4. SQLite — les 3 opérations utiles
+
+```typescript
+import Sqlite3 from "better-sqlite3";
+const db = Sqlite3("./ma-base.sqlite");
+
+// Créer une table
+db.prepare(`CREATE TABLE IF NOT EXISTS tasks (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    content TEXT,
+    done    BOOLEAN
+)`).run();
+
+// Lire
+const tasks = db.prepare("SELECT * FROM tasks").all();
+
+// Écrire (INSERT / UPDATE / DELETE)
+db.prepare("INSERT INTO tasks (content, done) VALUES (?, ?)").run("Tâche", 0);
+```
+
+---
+
+## 5. Routes Fastify — les 4 méthodes
+
+```typescript
+app.get("/tasks", (req, reply) => {
+    reply.send(db.prepare("SELECT * FROM tasks").all());
+});
+
+app.post("/tasks", (req, reply) => {
+    const { content } = req.body as { content: string };
+    db.prepare("INSERT INTO tasks (content, done) VALUES (?, ?)").run(content, 0);
+    reply.code(201).send();
+});
+
+app.put("/tasks/:id", (req, reply) => {
+    const { id } = req.params as { id: number };
+    const { content, done } = req.body as { content: string; done: number };
+    db.prepare("UPDATE tasks SET content = ?, done = ? WHERE id = ?").run(content, done, id);
+    reply.code(204).send();
+});
+
+app.delete("/tasks/:id", (req, reply) => {
+    const { id } = req.params as { id: number };
+    db.prepare("DELETE FROM tasks WHERE id = ?").run(id);
+    reply.code(204).send();
+});
+```
+
+---
+
+## 6. Auth minimale (si demandée)
+
+**Backend — register/login :**
+```typescript
+import { createHash, randomUUID } from "node:crypto";
+const hash = (p: string) => createHash("sha256").update(p).digest("hex");
+
+app.post("/auth/register", (req, reply) => {
+    const { email, password } = req.body as { email: string; password: string };
+    db.prepare("INSERT INTO users (email, password) VALUES (?, ?)").run(email, hash(password));
+    reply.code(201).send();
+});
+
+app.post("/auth/login", (req, reply) => {
+    const { email, password } = req.body as { email: string; password: string };
+    const user = db.prepare("SELECT * FROM users WHERE email = ? AND password = ?")
+                   .get(email, hash(password));
+    if (!user) { reply.code(401).send(); return; }
+    const token = randomUUID();
+    db.prepare("INSERT INTO sessions (token) VALUES (?)").run(token);
+    reply.send({ token });
+});
+```
+
+**Protéger une route :**
+```typescript
+function checkAuth(req: any, reply: any, done: any) {
+    const token = req.headers.authorization?.replace("Bearer ", "");
+    const session = db.prepare("SELECT * FROM sessions WHERE token = ?").get(token);
+    if (!session) { reply.code(401).send(); return; }
+    done();
+}
+
+app.get("/tasks", { preHandler: checkAuth }, (req, reply) => { ... });
+```
+
+**Frontend — envoyer le token :**
+```typescript
+const token = localStorage.getItem("token");
+
+const response = await fetch("http://localhost:8080/tasks", {
+    headers: { Authorization: `Bearer ${token}` }
+});
+```
+
+---
+
+## Codes HTTP à retenir
+
+| Code | Signification |
+|------|--------------|
+| 200 | OK (GET réussi) |
+| 201 | Créé (POST réussi) |
+| 204 | Succès sans contenu (DELETE/PUT) |
+| 400 | Données invalides |
+| 401 | Non authentifié |
+| 404 | Ressource introuvable |
+| 500 | Erreur serveur |
+
+---
+
+Ce sont les 6 blocs suffisants pour construire n'importe quel projet CRUD avec auth. La logique est toujours la même : le frontend appelle le backend avec `fetch`, le backend lit/écrit dans SQLite et renvoie une réponse.
